@@ -11,23 +11,23 @@ class Duckpond < Formula
     depends_on arch: :arm64
 
     on_arm do
-      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.1/duckpond-v0.2.1-aarch64-apple-darwin.tar.gz"
-      sha256 "3f1b8e2c4a27ae83bb5b9ab34043453398c0cb28ddcc4f9fb4a545c39eaf12c2"
+      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.2/duckpond-v0.2.2-aarch64-apple-darwin.tar.gz"
+      sha256 "42e1964bbf2994cead06356fde67622968c1589cc3494c667695ab60315135b3"
     end
     on_intel do
-      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.1/duckpond-v0.2.1-aarch64-apple-darwin.tar.gz"
-      sha256 "3f1b8e2c4a27ae83bb5b9ab34043453398c0cb28ddcc4f9fb4a545c39eaf12c2"
+      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.2/duckpond-v0.2.2-aarch64-apple-darwin.tar.gz"
+      sha256 "42e1964bbf2994cead06356fde67622968c1589cc3494c667695ab60315135b3"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.1/duckpond-v0.2.1-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "7206704b6afb10c788c3445de85675080ac4d63c4c7e502e61210849fd0a6fea"
+      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.2/duckpond-v0.2.2-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "b2c5df075569e5dffc5c6188db879d16bd09cff390942862b48f2348ed52b9b0"
     end
     on_intel do
-      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.1/duckpond-v0.2.1-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "0f00894bdba2eef19e7fd35fab9085ca449eb66d07bee3915afd0deac9dc015d"
+      url "https://github.com/al-bashkir/duckpond/releases/download/v0.2.2/duckpond-v0.2.2-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "d7e4b41da128f48af1e5158ede25fdfb9e82f153ec4dea563316e3dab241333c"
     end
   end
 
