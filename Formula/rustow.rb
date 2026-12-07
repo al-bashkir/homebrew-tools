@@ -11,23 +11,23 @@ class Rustow < Formula
     depends_on arch: :arm64
 
     on_arm do
-      url "https://github.com/al-bashkir/rustow/releases/download/v0.11.1/rustow-v0.11.1-aarch64-apple-darwin.tar.gz"
-      sha256 "ba214b1b5b25bf5487703f4d6698217dfc24aadd6cbd80a6c7a8eb7bb0dd7ad1"
+      url "https://github.com/al-bashkir/rustow/releases/download/v0.12.0/rustow-v0.12.0-aarch64-apple-darwin.tar.gz"
+      sha256 "43260750e42993167ea6a1b862b0687d3a7d786dc59dd35968a2ddb9ad057fa5"
     end
     on_intel do
-      url "https://github.com/al-bashkir/rustow/releases/download/v0.11.1/rustow-v0.11.1-aarch64-apple-darwin.tar.gz"
-      sha256 "ba214b1b5b25bf5487703f4d6698217dfc24aadd6cbd80a6c7a8eb7bb0dd7ad1"
+      url "https://github.com/al-bashkir/rustow/releases/download/v0.12.0/rustow-v0.12.0-aarch64-apple-darwin.tar.gz"
+      sha256 "43260750e42993167ea6a1b862b0687d3a7d786dc59dd35968a2ddb9ad057fa5"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/al-bashkir/rustow/releases/download/v0.11.1/rustow-v0.11.1-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "7fa4d143ad5262888d08f24bfe3348b5bfe4acb10dcf35befe417e13c10876d0"
+      url "https://github.com/al-bashkir/rustow/releases/download/v0.12.0/rustow-v0.12.0-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "2fb8709adae3317c01ac7dd106a444d29e979cd9a814da53bb9deaaa21eae8f3"
     end
     on_intel do
-      url "https://github.com/al-bashkir/rustow/releases/download/v0.11.1/rustow-v0.11.1-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "a851054e797e9fae6e282b3c3a2a3ce408d2fe3f5efa352abba00ae9b018c6f3"
+      url "https://github.com/al-bashkir/rustow/releases/download/v0.12.0/rustow-v0.12.0-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "455b502d8501dd13447649865ed43d15b49e3c5bc2b5cb65f5c56322ed765e8a"
     end
   end
 
