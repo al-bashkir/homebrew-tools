@@ -1,6 +1,6 @@
 ---
 name: release
-description: Bump al-bashkir/homebrew-tools formulae (envio, sshelf, kubegonfig, pulp-tui, rustow, duckpond) when upstream publishes new releases. Detects new versions via GitHub Releases API, fetches per-platform assets (tarballs or bare binaries), recomputes SHA256s, edits formulae (including envio macOS-Intel auto-promotion), lints with brew style + audit, opens a single combined PR, watches CI and squash-merges it when green. Trigger when user wants to release new upstream versions of envio, sshelf, kubegonfig, pulp-tui, rustow, or duckpond into the Homebrew tap.
+description: Bump al-bashkir/homebrew-tools formulae (envio, sshelf, kubegonfig, pulp-tui, rustow, duckpond, re-tmux) when upstream publishes new releases. Detects new versions via GitHub Releases API, fetches per-platform assets (tarballs or bare binaries), recomputes SHA256s, edits formulae (including envio macOS-Intel auto-promotion), lints with brew style + audit, opens a single combined PR, watches CI and squash-merges it when green. Trigger when user wants to release new upstream versions of envio, sshelf, kubegonfig, pulp-tui, rustow, duckpond, or re-tmux into the Homebrew tap.
 ---
 
 # release
@@ -9,7 +9,7 @@ Procedure to bump one or more formulae in `al-bashkir/homebrew-tools` to match t
 
 ## Inputs
 
-- `$ARGUMENTS` — optional. One of: `envio`, `sshelf`, `kubegonfig`, `pulp-tui`, `rustow`, `duckpond`, or empty.
+- `$ARGUMENTS` — optional. One of: `envio`, `sshelf`, `kubegonfig`, `pulp-tui`, `rustow`, `duckpond`, `re-tmux`, or empty.
   - Empty: check all formulae.
   - `envio`: bump envio only.
   - `sshelf`: bump sshelf only.
@@ -17,6 +17,7 @@ Procedure to bump one or more formulae in `al-bashkir/homebrew-tools` to match t
   - `pulp-tui`: bump pulp-tui only.
   - `rustow`: bump rustow only.
   - `duckpond`: bump duckpond only.
+  - `re-tmux`: bump re-tmux only.
 
 ## Procedure
 
@@ -81,15 +82,16 @@ Parse the optional argument into the `formulae` array. Empty arg = all formulae.
 # $ARGUMENTS is substituted by the skill harness before bash sees it.
 arg="${ARGUMENTS:-}"
 case "$arg" in
-  "")          formulae=(envio sshelf kubegonfig pulp-tui rustow duckpond) ;;
+  "")          formulae=(envio sshelf kubegonfig pulp-tui rustow duckpond re-tmux) ;;
   envio)       formulae=(envio) ;;
   sshelf)     formulae=(sshelf) ;;
   kubegonfig)  formulae=(kubegonfig) ;;
   pulp-tui)    formulae=(pulp-tui) ;;
   rustow)      formulae=(rustow) ;;
   duckpond)    formulae=(duckpond) ;;
+  re-tmux)     formulae=(re-tmux) ;;
   *)
-    echo "ERROR: invalid argument '$arg'. Valid: envio | sshelf | kubegonfig | pulp-tui | rustow | duckpond | (empty)"
+    echo "ERROR: invalid argument '$arg'. Valid: envio | sshelf | kubegonfig | pulp-tui | rustow | duckpond | re-tmux | (empty)"
     exit 1
     ;;
 esac
@@ -108,6 +110,7 @@ declare -A upstream_repo=(
   [pulp-tui]="al-bashkir/pulp-tui"
   [rustow]="al-bashkir/rustow"
   [duckpond]="al-bashkir/duckpond"
+  [re-tmux]="al-bashkir/re-tmux"
 )
 declare -A current_ver
 declare -A new_ver
@@ -124,7 +127,7 @@ for f in "${formulae[@]}"; do
     kubegonfig)
       cur=$(grep -oE 'releases/download/v[0-9]+(\.[0-9]+)*' Formula/kubegonfig.rb | head -1 | sed 's|.*/v||')
       ;;
-    pulp-tui|rustow|duckpond)
+    pulp-tui|rustow|duckpond|re-tmux)
       cur=$(grep -oE 'releases/download/v[0-9]+\.[0-9]+\.[0-9]+' "Formula/$f.rb" | head -1 | sed 's|.*/v||')
       ;;
   esac
@@ -226,29 +229,49 @@ fi
 
 If a `digest` field is ever absent (older releases), fall back to downloading the bare binary and hashing it: `curl -fsSL -o /tmp/kubegonfig-$plat "https://github.com/al-bashkir/kubegonfig/releases/download/v${v}/kubegonfig-${plat}" && sha256sum /tmp/kubegonfig-$plat`.
 
-## Asset fetch — pulp-tui, rustow, duckpond
+## Asset fetch — pulp-tui, rustow, duckpond, re-tmux
 
-pulp-tui, rustow and duckpond have the same release shape, so one loop handles all three. It runs for each of them that is in `to_bump`. Upstream ships **three** tarballs: `<f>-v<X>-{aarch64-apple-darwin,aarch64-unknown-linux-musl,x86_64-unknown-linux-musl}.tar.gz` (plus a `SHA256SUMS` file). SHA256s come from the GitHub asset `digest` field, same as kubegonfig. The rustow tarballs also hold `completions/`; their paths carry no version, so they need no edit.
+pulp-tui, rustow, duckpond and re-tmux have the same release shape, so one loop handles all four. It runs for each of them that is in `to_bump`. Upstream ships **three** tarballs (plus a `SHA256SUMS` file), one for each platform slot: `mac-arm`, `linux-arm`, `linux-intel`. Only the asset names are different. `trio_asset` below gives the name for a formula and a slot:
+
+- pulp-tui, rustow, duckpond: `<f>-v<X>-{aarch64-apple-darwin,aarch64-unknown-linux-musl,x86_64-unknown-linux-musl}.tar.gz`
+- re-tmux: `retmux-v<X>-{aarch64-macos,aarch64-linux,x86_64-linux}.tar.gz` (the binary is `retmux`, not the formula name)
+
+SHA256s come from the GitHub asset `digest` field, same as kubegonfig. The rustow tarballs also hold `completions/`; their paths carry no version, so they need no edit.
 
 Each formula has one stub block (`on_macos > on_intel`) gated by `depends_on arch: :arm64`. If upstream starts shipping any other tarball (new target), **stop and tell the user** — the stub promotion is not automated.
 
 ```bash
-declare -A trio_sha   # key: "<formula>/<triple>"
-for f in pulp-tui rustow duckpond; do
+# Asset file name for formula $1, platform slot $2, version $3.
+trio_asset() {
+  case "$1/$2" in
+    re-tmux/mac-arm)     echo "retmux-v$3-aarch64-macos.tar.gz" ;;
+    re-tmux/linux-arm)   echo "retmux-v$3-aarch64-linux.tar.gz" ;;
+    re-tmux/linux-intel) echo "retmux-v$3-x86_64-linux.tar.gz" ;;
+    */mac-arm)           echo "$1-v$3-aarch64-apple-darwin.tar.gz" ;;
+    */linux-arm)         echo "$1-v$3-aarch64-unknown-linux-musl.tar.gz" ;;
+    */linux-intel)       echo "$1-v$3-x86_64-unknown-linux-musl.tar.gz" ;;
+  esac
+}
+
+declare -A trio_sha   # key: "<formula>/<slot>"
+for f in pulp-tui rustow duckpond re-tmux; do
   printf '%s\n' "${to_bump[@]}" | grep -qx "$f" || continue
   v=${new_ver[$f]}
 
   rel_json=$(gh api "repos/${upstream_repo[$f]}/releases/tags/v${v}")
-  for triple in aarch64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl; do
-    digest=$(jq -r --arg n "${f}-v${v}-${triple}.tar.gz" '.assets[] | select(.name==$n) | .digest' <<<"$rel_json")
+  expected=()
+  for slot in mac-arm linux-arm linux-intel; do
+    name=$(trio_asset "$f" "$slot" "$v")
+    expected+=("$name")
+    digest=$(jq -r --arg n "$name" '.assets[] | select(.name==$n) | .digest' <<<"$rel_json")
     sha=${digest#sha256:}
-    [ -n "$sha" ] && [ "$sha" != "null" ] || { echo "ERROR: $f asset/digest missing: $triple"; exit 1; }
-    trio_sha["$f/$triple"]=$sha
-    echo "$f $triple: $sha"
+    [ -n "$sha" ] && [ "$sha" != "null" ] || { echo "ERROR: $f asset/digest missing: $name"; exit 1; }
+    trio_sha["$f/$slot"]=$sha
+    echo "$f $name: $sha"
   done
 
-  extra=$(jq -r --arg p "${f}-v${v}-" '.assets[].name | select(endswith(".tar.gz"))
-    | select(. != "\($p)aarch64-apple-darwin.tar.gz" and . != "\($p)aarch64-unknown-linux-musl.tar.gz" and . != "\($p)x86_64-unknown-linux-musl.tar.gz")' <<<"$rel_json")
+  extra=$(jq -r '.assets[].name | select(endswith(".tar.gz"))' <<<"$rel_json" \
+    | grep -vxF -f <(printf '%s\n' "${expected[@]}") || true)
   if [ -n "$extra" ]; then
     echo "ERROR: $f has new target tarballs; promote the matching stub block by hand:"
     echo "$extra"
@@ -402,26 +425,26 @@ if printf '%s\n' "${to_bump[@]}" | grep -qx kubegonfig; then
 fi
 ```
 
-## Formula edit — pulp-tui, rustow, duckpond
+## Formula edit — pulp-tui, rustow, duckpond, re-tmux
 
-Do the steps below once for each `$f` in `to_bump` that is `pulp-tui`, `rustow` or `duckpond`, against `Formula/$f.rb`. Use the Edit tool; use `sed -i` only as a fallback. Same shape as envio: the version literal is hard-coded twice per URL (`.../download/v<X>/<f>-v<X>-<triple>.tar.gz`) and there is **no** `version` declaration.
+Do the steps below once for each `$f` in `to_bump` that is `pulp-tui`, `rustow`, `duckpond` or `re-tmux`, against `Formula/$f.rb`. Use the Edit tool; use `sed -i` only as a fallback. Same shape as envio: the version literal is hard-coded twice per URL (`.../download/v<X>/<asset>`, where `<asset>` is the `trio_asset` name and contains `v<X>`) and there is **no** `version` declaration.
 
 **Substitutions:**
 
 1. Bump the literal version in every URL line: replace `v${current_ver[$f]}` with `v${new_ver[$f]}` everywhere it appears.
 
 2. Replace each `sha256 "..."` line with the new digest for its matching block. The macOS Intel stub mirrors the arm64 asset:
-   - `on_macos do > on_arm do` → `trio_sha[$f/aarch64-apple-darwin]`
-   - `on_macos do > on_intel do` (stub) → `trio_sha[$f/aarch64-apple-darwin]`
-   - `on_linux do > on_arm do` → `trio_sha[$f/aarch64-unknown-linux-musl]`
-   - `on_linux do > on_intel do` → `trio_sha[$f/x86_64-unknown-linux-musl]`
+   - `on_macos do > on_arm do` → `trio_sha[$f/mac-arm]`
+   - `on_macos do > on_intel do` (stub) → `trio_sha[$f/mac-arm]`
+   - `on_linux do > on_arm do` → `trio_sha[$f/linux-arm]`
+   - `on_linux do > on_intel do` → `trio_sha[$f/linux-intel]`
 
    Leave the `depends_on arch: :arm64` line and the stub-explainer comment intact.
 
 3. **Sanity asserts after edits:**
 
 ```bash
-for f in pulp-tui rustow duckpond; do
+for f in pulp-tui rustow duckpond re-tmux; do
   printf '%s\n' "${to_bump[@]}" | grep -qx "$f" || continue
   file="Formula/$f.rb"
   if grep -E '^[[:space:]]*url ' "$file" | grep -q "v${current_ver[$f]}"; then
@@ -559,10 +582,10 @@ body_file=$(mktemp)
         echo "- linux-arm64: \`${kube_sha[linux-arm64]}\`"
         echo "- linux-amd64: \`${kube_sha[linux-amd64]}\`"
         ;;
-      pulp-tui|rustow|duckpond)
-        echo "- aarch64-apple-darwin: \`${trio_sha[$f/aarch64-apple-darwin]}\`"
-        echo "- aarch64-unknown-linux-musl: \`${trio_sha[$f/aarch64-unknown-linux-musl]}\`"
-        echo "- x86_64-unknown-linux-musl: \`${trio_sha[$f/x86_64-unknown-linux-musl]}\`"
+      pulp-tui|rustow|duckpond|re-tmux)
+        for slot in mac-arm linux-arm linux-intel; do
+          echo "- $(trio_asset "$f" "$slot" "${new_ver[$f]}"): \`${trio_sha[$f/$slot]}\`"
+        done
         echo "- macOS Intel: stub (\`depends_on arch: :arm64\` still in effect)"
         ;;
     esac

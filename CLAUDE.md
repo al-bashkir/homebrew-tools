@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository purpose
 
-Standard Homebrew third-party tap (`al-bashkir/tools`) shipping six prebuilt-binary formulae for upstream projects also owned by the same GitHub user:
+Standard Homebrew third-party tap (`al-bashkir/tools`) shipping seven prebuilt-binary formulae for upstream projects also owned by the same GitHub user:
 
 - `Formula/envio.rb` — Rust CLI from `al-bashkir/envio`. Per-platform tarballs pulled from the upstream `CICD.yml` release assets.
 - `Formula/sshelf.rb` — Go TUI from `al-bashkir/sshelf`. Per-platform tarballs pulled from the upstream `release.yml` release assets.
@@ -12,6 +12,7 @@ Standard Homebrew third-party tap (`al-bashkir/tools`) shipping six prebuilt-bin
 - `Formula/pulp-tui.rb` — Rust TUI for Pulp 3 from `al-bashkir/pulp-tui`. Three tarballs (macOS arm64, Linux arm64 + x86_64 musl); see "pulp-tui specifics".
 - `Formula/rustow.rb` — Rust dotfiles manager from `al-bashkir/rustow`. Same three tarball targets as pulp-tui, plus shell completions inside the tarball; see "rustow specifics".
 - `Formula/duckpond.rb` — Rust encrypted env-var profile tool from `al-bashkir/duckpond`. Three tarballs (macOS arm64, Linux arm64 + x86_64 musl); see "duckpond specifics".
+- `Formula/re-tmux.rb` — Rust port of tmux from `al-bashkir/re-tmux`; the binary is `retmux`. Three tarballs (macOS arm64, Linux arm64 + x86_64 glibc); see "re-tmux specifics".
 
 Users install with `brew install al-bashkir/tools/<formula>`. **No Homebrew bottles, no `brew pr-pull`.** The prebuilt binary downloaded from the upstream release IS the precompiled artifact.
 
@@ -123,6 +124,7 @@ None of the three formulae declares `version` — brew scans the version out of 
 | pulp-tui   | yes         | **no**       | yes          | yes         |
 | rustow     | yes         | **no**       | yes          | yes         |
 | duckpond   | yes         | **no**       | yes          | yes         |
+| re-tmux    | yes         | **no**       | yes          | yes         |
 
 envio macOS Intel is intentionally unsupported — upstream `CICD.yml` does not build that target. The formula declares `depends_on arch: :arm64` inside `on_macos do ... end`, so brew refuses the install on x86_64-apple-darwin before fetching anything. The `on_intel` block inside `on_macos` exists only as a syntax stub (reuses the arm64 URL) because `brew test-bot --only-tap-syntax` iterates every macOS version, including Intel-only ones, and a missing URL would fail tap-syntax with `formula requires at least a URL`. The arch dep gates real installs; the stub URL is never fetched. Once upstream CI starts producing an `x86_64-apple-darwin` asset, drop `depends_on arch: :arm64` and replace the stub URL/sha256 with the real ones.
 
@@ -191,7 +193,7 @@ This means `brew linkage --test al-bashkir/tools/envio` on Linux always reports 
 - License **MIT**. No `version` declaration — brew parses it from the filename. URLs hard-code the version literal.
 - `rustow --version` prints `rustow <X>` (no `v`); the `test do` block matches on it.
 - SHA256s come from the GitHub asset `digest` field, same as kubegonfig.
-- The `release` skill handles pulp-tui, rustow and duckpond with one shared fetch/edit section, because all three have the same release shape.
+- The `release` skill handles pulp-tui, rustow, duckpond and re-tmux with one shared fetch/edit section, because all four have the same release shape. Only the asset names differ; the skill's `trio_asset` function maps formula + platform slot (`mac-arm`, `linux-arm`, `linux-intel`) to the file name.
 
 ### duckpond specifics
 
@@ -202,6 +204,18 @@ This means `brew linkage --test al-bashkir/tools/envio` on Linux always reports 
 - License **MIT**. No `version` declaration. URLs hard-code the version literal.
 - `duckpond --version` prints `duckpond <X>` (no `v`); the `test do` block matches on it.
 - SHA256s come from the GitHub asset `digest` field. The `release` skill handles duckpond in the shared pulp-tui/rustow fetch/edit sections (same release shape).
+
+### re-tmux specifics
+
+- Formula name is `re-tmux` (the repo name, like every other formula here); the binary, the Cargo package and the asset names are `retmux`. `def install` does `bin.install "retmux"`.
+- Upstream ships three tarballs: `retmux-v<X>-{aarch64-macos,aarch64-linux,x86_64-linux}.tar.gz` (plus `SHA256SUMS`). The target names are **not** Rust triples, unlike pulp-tui/rustow/duckpond. Each has one top-level dir `retmux-v<X>-<target>/` with `retmux`, `README.md`, `CHANGELOG.md` and `COPYING`. No man page, no completion files.
+- One platform gap, same pattern as duckpond: `depends_on arch: :arm64` inside `on_macos`; `on_macos > on_intel` is a stub that reuses the arm64 URL.
+- Linux binaries are **glibc, not musl**. Since v0.2.1 upstream builds them with `--features static`, so libevent is linked in and the only runtime deps are `libc` and `libgcc_s`. v0.1.0 linked system `libevent_core-2.1.so.7` dynamically and was not shipped for that reason: brew does not patch the RPATH of prebuilt binaries on Linux, so `depends_on "libevent"` cannot fix it. On a bump, check `readelf -d retmux | grep NEEDED` on a Linux tarball; a `libevent` line means upstream regressed.
+- Linux glibc floor is **2.38** (`strlcpy`, `__isoc23_*`), because upstream builds on Ubuntu 24.04. The `GLIBC_2.39` refs (`pidfd_spawnp`, `pidfd_getpid`) are weak, from Rust std. Ubuntu 22.04, Debian 12 and RHEL 9 cannot run it. The CI container `ghcr.io/homebrew/brew:main` is Ubuntu 24.04, so CI does not catch a higher floor.
+- macOS binary links libevent statically; it needs only system `libSystem` and `libiconv`.
+- License **ISC** (`Cargo.toml`; `COPYING` is the tmux ISC text, so GitHub shows `NOASSERTION`). No `version` declaration — brew parses it from the filename. URLs hard-code the version literal.
+- `retmux -V` prints the tmux version it matches (`tmux 3.8`), not the retmux version. The `test do` block matches `tmux` only.
+- SHA256s come from the GitHub asset `digest` field. The `release` skill handles re-tmux in the shared pulp-tui/rustow/duckpond sections.
 
 ### CI workflows
 
